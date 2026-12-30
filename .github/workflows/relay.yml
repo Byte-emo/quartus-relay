@@ -9,23 +9,27 @@ permissions:
   contents: write
 
 jobs:
-  fetch:
+  probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Probe Altera from runner
+      - name: Probe multiple sources
         run: |
           mkdir -p dist
-          base=https://download.altera.com/akdlm/software/acdsinst/20.1std.1/720/ib_installers
-          url="$base/QuartusLiteSetup-20.1.1.720-windows.exe"
-          code=$(curl -sSL -D dist/h.txt -o dist/probe.bin -w '%{http_code}' --max-time 90 "$url" || echo ERR)
-          echo "http_code=$code" > dist/status.txt
-          cat dist/h.txt >> dist/status.txt
-          head -c 600 dist/probe.bin | strings >> dist/status.txt || true
+          : > dist/status.txt
+          U="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+          probe() { code=$(curl -sSL -A "$U" -o /dev/null -w '%{http_code}' --max-time 40 "$@" || echo ERR); echo "$code  $*" >> dist/status.txt; }
+          probe https://www.altera.com/
+          probe https://www.intel.com/
+          probe https://download.altera.com/
+          probe https://download.altera.com/akdlm/software/acdsinst/13.0sp1/232/ib_installers/QuartusSetupWeb-13.0.1.232.exe
+          probe -e https://www.altera.com/ https://download.altera.com/akdlm/software/acdsinst/13.0sp1/232/ib_installers/QuartusSetupWeb-13.0.1.232.exe
+          probe http://download.altera.com/akdlm/software/acdsinst/13.0sp1/232/ib_installers/QuartusSetupWeb-13.0.1.232.exe
+          probe https://downloads.intel.com/akdlm/software/acdsinst/13.0sp1/232/ib_installers/QuartusSetupWeb-13.0.1.232.exe
           git config user.email "relay@example.com"
           git config user.name "relay"
           git add -f dist/status.txt
-          git commit -m "probe status" || true
+          git commit -m "probe 2" || true
           git push || true
           cat dist/status.txt
