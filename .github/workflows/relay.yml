@@ -13,22 +13,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
-      - name: Download Quartus Prime Lite 20.1.1 packages from Altera
+      - uses: actions/checkout@v4
+      - name: Probe Altera from runner
         run: |
-          set -e
-          mkdir -p dist && cd dist
+          mkdir -p dist
           base=https://download.altera.com/akdlm/software/acdsinst/20.1std.1/720/ib_installers
-          curl -fL --retry 5 --retry-delay 5 -o QuartusLiteSetup-20.1.1.720-windows.exe "$base/QuartusLiteSetup-20.1.1.720-windows.exe"
-          curl -fL --retry 5 --retry-delay 5 -o ModelSimSetup-20.1.1.720-windows.exe "$base/ModelSimSetup-20.1.1.720-windows.exe"
-          curl -fL --retry 5 --retry-delay 5 -o max-20.1.1.720.qdz "$base/max-20.1.1.720.qdz"
-          ls -l
-          sha1sum *
-      - name: Upload to release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -e
-          cd dist
-          gh release create v1 --title "relay v1" --notes "temporary relay of official installer files" || true
-          for f in *; do gh release upload v1 "$f" --clobber; done
-          gh release view v1
+          url="$base/QuartusLiteSetup-20.1.1.720-windows.exe"
+          code=$(curl -sSL -D dist/h.txt -o dist/probe.bin -w '%{http_code}' --max-time 90 "$url" || echo ERR)
+          echo "http_code=$code" > dist/status.txt
+          cat dist/h.txt >> dist/status.txt
+          head -c 600 dist/probe.bin | strings >> dist/status.txt || true
+          git config user.email "relay@example.com"
+          git config user.name "relay"
+          git add -f dist/status.txt
+          git commit -m "probe status" || true
+          git push || true
+          cat dist/status.txt
